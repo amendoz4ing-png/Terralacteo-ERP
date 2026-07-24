@@ -1,0 +1,760 @@
+<script>
+/**
+ * ============================================================
+ * TERRALÁCTEO - GENERADOR DE FORMULARIOS DINÁMICOS
+ * ============================================================
+ */
+
+const FORMS = {
+    
+    /**
+     * Genera un formulario completo basado en la configuración
+     */
+    generate: async function(modulo, datos = null, opciones = {}) {
+        try {
+            UI_HELPERS.showLoader();
+            
+            const campos = await API.obtenerFormulario(modulo);
+
+            console.log("MÓDULO:", modulo);
+            console.log("CAMPOS:", campos);
+            
+            if (!campos || campos.length === 0) {
+                UI_HELPERS.showEmptyState('📋', 'Formulario no disponible', 'No hay campos configurados para este módulo');
+                return;
+            }
+            
+            const html = this.renderForm(modulo, campos);
+            UI_HELPERS.loadContent(html);
+
+            // Asignar valores por defecto a campos ocultos
+document.querySelectorAll('input[type="hidden"]').forEach(input => {
+
+    switch (input.dataset.field) {
+
+        case "ID Tanque":
+            input.value = "TANQUE_GENERAL";
+            break;
+
+    }
+
+});
+
+
+            
+            // Cargar opciones de selectos
+await this.loadSelectOptions(campos);
+
+this.attachEventListeners(campos);
+
+if (datos) {
+    await this.cargarDatos(datos);
+}
+
+const producto = document.querySelector(
+    '[data-field="ID Producto"]'
+);
+
+if (producto && producto.value) {
+    requestAnimationFrame(async () => {
+        await this.actualizarRecetas(producto.value);
+
+        if (datos?.Receta) {
+            const receta = document.querySelector(
+                '[data-field="Receta"]'
+            );
+
+            if (receta) {
+                receta.value = datos.Receta;
+            }
+        }
+    });
+}
+
+if (opciones.modo === "ver") {
+    this.activarModoConsulta();
+}
+            
+        } catch (error) {
+            LOG.error('Error generando formulario', error);
+            UI_HELPERS.showError('Error al cargar el formulario', error.message);
+        }
+    },
+    
+    /**
+     * Renderiza el HTML del formulario
+     */
+    renderForm: function(modulo, campos) {
+        // Agrupar campos por grupo
+        const grupos = {};
+        console.log(campos);
+        campos.forEach(campo => {
+            if (!grupos[campo.Grupo]) {
+                grupos[campo.Grupo] = [];
+            }
+            grupos[campo.Grupo].push(campo);
+        });
+        
+        let html = `
+            <form id="form-${modulo}" class="card" style="max-width: 800px;">
+                <div class="card-header">
+                    <h2 class="card-title">${modulo}</h2>
+                </div>
+                <div class="card-body">
+        `;
+        
+        Object.entries(grupos).forEach(([grupo, camposDelGrupo]) => {
+
+    const visibles = camposDelGrupo.filter(c => c.Visible === "SI");
+    const ocultos = camposDelGrupo.filter(c => c.Visible === "NO");
+
+    // Si el grupo no tiene campos visibles,
+    // solo crear los hidden
+    if (visibles.length === 0) {
+
+        ocultos.forEach(campo => {
+
+            html += `
+                <input
+                    type="hidden"
+                    name="${campo.Campo}"
+                    data-field="${campo.Campo}">
+            `;
+
+        });
+
+        return;
+    }
+
+    html += `
+        <div style="margin-bottom:32px;">
+            <h3>${grupo}</h3>
+            <div class="grid grid-2">
+    `;
+
+    visibles.forEach(campo => {
+        html += this.renderField(campo);
+    });
+
+    html += `
+            </div>
+    `;
+
+    ocultos.forEach(campo => {
+
+        html += `
+            <input
+                type="hidden"
+                name="${campo.Campo}"
+                data-field="${campo.Campo}">
+        `;
+
+    });
+
+    html += `
+        </div>
+    `;
+
+});
+        
+        html += `
+                </div>
+                <div class="card-footer">
+                    <button
+    type="button"
+    class="btn-secondary"
+    onclick="APP.loadModule(APP.currentModule)">
+    Cancelar
+</button>
+                    <button type="button" class="btn-secondary" onclick="document.getElementById('form-${modulo}').reset();">Limpiar</button>
+                    <button type="submit" class="btn-primary">Guardar</button>
+                </div>
+            </form>
+        `;
+        
+        return html;
+    },
+    
+    /**
+     * Renderiza un campo individual
+     */
+    renderField: function(campo) {
+        const isRequired = campo.Obligatorio === 'SI';
+        const isDisabled = campo.Editable !== 'SI';
+        const fieldId = `field-${campo.Campo.replace(/\s+/g, '-').toLowerCase()}`;
+        
+        let control = '';
+        
+        switch (campo.Tipo) {
+            case 'Número':
+              control = `
+                  <input type="number"
+                        step="0.01"
+                        min="0"
+                        id="${fieldId}"
+                        name="${campo.Campo}"
+                        ${isRequired ? 'required' : ''}
+                        ${isDisabled ? 'disabled' : ''}
+                        data-field="${campo.Campo}">
+              `;
+                break;
+                
+            case 'Fecha':
+                control = `
+                    <input type="date" 
+                           id="${fieldId}"
+                           name="${campo.Campo}"
+                           ${isRequired ? 'required' : ''}
+                           ${isDisabled ? 'disabled' : ''}
+                           data-field="${campo.Campo}"
+                           ${campo.Valor_Por_Defecto === 'Hoy' ? `value="${new Date().toISOString().split('T')[0]}"` : ''}>
+                `;
+                break;
+                
+            case 'Hora':
+                control = `
+                    <input type="time" 
+                           id="${fieldId}"
+                           name="${campo.Campo}"
+                           ${isRequired ? 'required' : ''}
+                           ${isDisabled ? 'disabled' : ''}
+                           data-field="${campo.Campo}"
+                           ${campo.Valor_Por_Defecto === 'Ahora' ? `value="${this.getCurrentTime()}"` : ''}>
+                `;
+                break;
+                
+            case 'Texto largo':
+                control = `
+                    <textarea id="${fieldId}"
+                              name="${campo.Campo}"
+                              rows="4"
+                              ${isRequired ? 'required' : ''}
+                              ${isDisabled ? 'disabled' : ''}
+                              data-field="${campo.Campo}"></textarea>
+                `;
+                break;
+                
+            case 'Lista desplegable':
+                control = `
+                    <select id="${fieldId}"
+                            name="${campo.Campo}"
+                            ${isRequired ? 'required' : ''}
+                            ${isDisabled ? 'disabled' : ''}
+                            data-field="${campo.Campo}"
+                            data-source="${campo.Origen || ''}">
+                        <option value="">Seleccione ${campo.Campo.toLowerCase()}...</option>
+                    </select>
+                `;
+                break;
+                
+            case 'Casilla de verificación':
+                control = `
+                    <input type="checkbox" 
+                           id="${fieldId}"
+                           name="${campo.Campo}"
+                           ${isDisabled ? 'disabled' : ''}
+                           data-field="${campo.Campo}"
+                           style="width: auto;">
+                `;
+                break;
+                
+            default:
+                control = `
+                    <input type="text" 
+                           id="${fieldId}"
+                           name="${campo.Campo}"
+                           ${isRequired ? 'required' : ''}
+                           ${isDisabled ? 'disabled' : ''}
+                           data-field="${campo.Campo}">
+                `;
+        }
+        
+        return `
+            <div class="form-group">
+                <label for="${fieldId}" ${isRequired ? 'class="label-required"' : ''}>
+                    ${campo.Campo}
+                </label>
+                ${control}
+                
+            </div>
+        `;
+    },
+    
+    /**
+     * Carga opciones para selectos
+     */
+    loadSelectOptions: async function(campos) {
+
+    console.log("========== LOAD SELECT OPTIONS ==========");
+console.log("CAMPOS DEL FORMULARIO:", campos);
+
+console.log("PRIMER CAMPO:", campos[0]);
+
+campos.forEach(c => {
+    console.log(
+        "Campo:",
+        c.Campo,
+        "| Tipo:",
+        JSON.stringify(c.Tipo),
+        "| Origen:",
+        JSON.stringify(c.Origen)
+    );
+});
+
+
+
+console.log("TODOS LOS CAMPOS", campos);
+
+campos.forEach(c => {
+    console.log(
+        "CAMPO:",
+        c.Campo,
+        "| TIPO:",
+        JSON.stringify(c.Tipo),
+        "| VISIBLE:",
+        JSON.stringify(c.Visible)
+    );
+});
+
+const selectFields = campos.filter(c =>
+    c.Tipo === "Lista desplegable" &&
+    c.Campo !== "Receta" &&
+    c.Visible === "SI"
+);
+console.log("SELECTFIELDS:", selectFields);
+
+console.log(
+    "SELECTFIELDS:",
+    selectFields.map(c => ({
+        campo: c.Campo,
+        tipo: c.Tipo,
+        visible: c.Visible
+    }))
+);
+
+console.log("SELECTFIELDS:", selectFields);
+
+
+
+    for (const campo of selectFields) {
+
+    console.log("Procesando campo:", campo.Campo);
+
+    try {
+
+        let opciones;
+
+if (
+    campo.Origen === "04_Proveedores" &&
+    campo.Campo === "Productor"
+) {
+
+    opciones = await API.obtenerOpciones(
+        "04_Proveedores",
+        "PRODUCTOR_LECHE"
+    );
+
+} else {
+
+    opciones = await API.obtenerOpciones(campo.Origen);
+
+}
+
+              const select = document.querySelector(
+    `select[data-field="${campo.Campo}"]`
+);
+
+
+            console.log("Elemento SELECT encontrado:", select);
+
+            if (select && opciones && opciones.length > 0) {
+
+                opciones.forEach(opcion => {
+
+                    const option = document.createElement("option");
+
+                    option.value = opcion.id || opcion.nombre;
+                    option.textContent = opcion.nombre;
+
+                    select.appendChild(option);
+
+                });
+
+                console.log(`Se cargaron ${opciones.length} opciones para ${campo.Campo}`);
+
+            } else {
+
+                console.warn("No se cargaron opciones.", {
+                    select: select,
+                    opciones: opciones
+                });
+
+            }
+
+        } catch(error) {
+
+            console.error("ERROR cargando opciones:", error);
+
+        }
+
+    }
+
+
+
+
+
+},
+
+
+
+
+
+
+/**
+ * Actualiza las recetas según el producto seleccionado
+ */
+/**
+ * Actualiza las recetas según el producto seleccionado
+ */
+actualizarRecetas: async function(idProducto){
+
+    console.log("========================================");
+    console.log("ENTRÓ A actualizarRecetas");
+    console.log("Producto recibido:", idProducto);
+
+    const selectReceta = document.querySelector(
+    'select[data-field="Receta"]'
+);
+
+if (!selectReceta) {
+    return;
+}
+
+const grupo = selectReceta.closest(".form-group");
+
+selectReceta.innerHTML = "";
+selectReceta.appendChild(
+    new Option("Seleccione receta...", "")
+);
+
+    if (!idProducto) {
+        console.log("Producto vacío");
+        grupo.style.display = "";
+        return;
+    }
+
+    console.log("Llamando API.obtenerRecetasPorProducto...");
+
+    const recetas = await API.obtenerRecetasPorProducto(idProducto);
+
+    console.log("Respuesta API:");
+    console.log(recetas);
+    console.log("Cantidad:", recetas.length);
+
+    if (recetas.length === 0) {
+
+    console.log("No existen recetas");
+
+    grupo.style.display = "";
+
+    UI_HELPERS.toast(
+        "Este producto no tiene una receta configurada.",
+        "warning"
+    );
+
+    return;
+}
+    if (recetas.length === 1) {
+
+        console.log("UNA SOLA RECETA");
+        console.log(recetas[0]);
+
+        selectReceta.appendChild(
+            new Option(recetas[0].nombre, recetas[0].id)
+        );
+
+        selectReceta.value = recetas[0].id;
+
+        console.log("Ocultando campo receta...");
+
+      
+
+
+
+    grupo.style.display = "none";
+
+
+return;
+    }
+
+    console.log("Varias recetas");
+
+    recetas.forEach(r => {
+
+        selectReceta.appendChild(
+            new Option(r.nombre, r.id)
+        );
+
+    });
+
+    grupo.style.display = "";
+
+    console.log("Mostrando selector de recetas");
+
+},
+
+    
+    /**
+     * Adjunta event listeners al formulario
+     */
+    /**
+ * Adjunta event listeners al formulario
+ */
+attachEventListeners: function(campos) {
+
+    const form = document.getElementById(`form-${campos[0]?.Modulo}`);
+
+    if (!form) {
+        console.log("No se encontró el formulario");
+        return;
+    }
+
+    console.log("Formulario encontrado:", form.id);
+
+    form.addEventListener("submit", async (e) => {
+
+        e.preventDefault();
+
+        await this.submitForm(form, campos[0].Modulo);
+
+    });
+
+    if (campos[0]?.Modulo !== "Producción") {
+
+        console.log("No es módulo Producción");
+
+        return;
+
+    }
+
+    const selectProducto = document.querySelector(
+        'select[data-field="ID Producto"]'
+    );
+
+    console.log("Select producto:", selectProducto);
+
+    if (!selectProducto) {
+
+        console.log("No existe el select del producto");
+
+        return;
+
+    }
+
+    console.log("Registrando evento CHANGE del producto");
+    // Si el producto ya tiene un valor al cargar el formulario,
+// actualizar inmediatamente las recetas.
+
+    selectProducto.addEventListener("change", async (e) => {
+
+        console.log("========================================");
+        console.log("CHANGE DEL PRODUCTO");
+        console.log("Valor:", e.target.value);
+
+        const opt = e.target.options[e.target.selectedIndex];
+
+console.log("==============");
+console.log("Texto:", opt.text);
+console.log("Valor:", opt.value);
+console.log("Índice:", e.target.selectedIndex);
+
+for (const o of e.target.options) {
+    console.log(o.text, "=>", o.value);
+}
+
+await FORMS.actualizarRecetas(e.target.value);
+
+        console.log("FIN CHANGE");
+
+    });
+
+},
+    
+    /**
+     * Envía el formulario
+     */
+    submitForm: async function(form, modulo) {
+
+    // Evitar doble envío del mismo formulario
+    if (form.dataset.enviando === "SI") {
+        return;
+    }
+
+    form.dataset.enviando = "SI";
+
+    try {
+            // Validar formulario
+            if (!form.checkValidity()) {
+                UI_HELPERS.toast('Por favor, completa todos los campos obligatorios', 'warning');
+                return;
+            }
+            
+            // Recolectar datos
+            const formData = new FormData(form);
+
+            console.log("========== FORM DATA ==========");
+
+            for (const [key, value] of formData.entries()) {
+                console.log(key, value);
+            }
+
+            const datos = {
+                modulo: modulo
+            };
+
+            formData.forEach((value, key) => {
+                datos[key] = value;
+            });
+
+            console.log("OBJETO ENVIADO:", datos);
+            
+            // Mostrar loader
+            const submitBtn = form.querySelector('[type="submit"]');
+            const originalText = submitBtn.textContent;
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="animate-spin">⏳</span> Guardando...';
+            
+
+            console.log("OBJETO FINAL QUE SE ENVÍA AL BACKEND:");
+            console.log(JSON.stringify(datos, null, 2));
+
+            
+            // Enviar datos
+            console.log("ANTES DE GUARDAR", Date.now());
+            await API.guardarFormulario(datos);
+            console.log("DESPUÉS DE GUARDAR", Date.now());
+
+            form.dataset.enviando = "NO";
+            
+            // Éxito
+UI_HELPERS.toast('Registro guardado correctamente', 'success');
+
+submitBtn.disabled = false;
+submitBtn.textContent = 'Guardar';
+
+// Volver a la tabla del módulo
+setTimeout(() => {
+
+    const moduloUI = {
+    "Recepción": "recepcion",
+    "Producción": "produccion",
+    "Compras": "compras",
+    "Despachos": "despachos",
+    "Pagos": "pagos",
+    "Clientes": "clientes",
+    "Proveedores": "proveedores"
+}[modulo];
+
+APP.loadModule(moduloUI);
+
+}, 1000);
+            
+        } catch (error) {
+          form.dataset.enviando = "NO";
+            LOG.error('Error guardando formulario', error);
+            UI_HELPERS.toast(`Error: ${error.message}`, 'error');
+            
+            const submitBtn = form.querySelector('[type="submit"]');
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Guardar';
+        }
+    },
+    
+    /**
+     * Retorna la hora actual formateada
+     */
+    getCurrentTime: function() {
+    const now = new Date();
+    return now.toTimeString().substring(0, 5);
+},
+
+/**
+ * Carga un registro existente dentro del formulario
+ */
+cargarDatos: async function(datos) {
+
+    console.log("Cargando datos del registro:", datos);
+
+    const equivalencias = {
+        ID_Proveedor: "Productor",
+        Cantidad_Recibida: "Litros",
+        Precio_Unitario: "Precio",
+        Numero_Lote_Interno: "Lote",
+        ID_Recepcion: "ID Recepción",
+        Estado_Recepcion: "Estado"
+    };
+
+    Object.entries(datos).forEach(([campo, valor]) => {
+
+        const nombreCampo = equivalencias[campo] || campo;
+
+        const control = document.querySelector(
+            `[data-field="${nombreCampo}"]`
+        );
+
+        if (!control) return;
+
+        if (control.type === "checkbox") {
+            control.checked = Boolean(valor);
+        } else {
+            control.value = valor ?? "";
+        }
+
+
+
+    });
+
+},
+
+/**
+ * Activa el formulario en modo solo lectura
+ */
+activarModoConsulta: function() {
+
+    document.querySelectorAll(
+        "form input, form select, form textarea"
+    ).forEach(control => {
+
+        control.disabled = true;
+
+    });
+
+    const btnGuardar = document.querySelector(
+        "form button[type='submit']"
+    );
+
+    if (btnGuardar) {
+        btnGuardar.style.display = "none";
+    }
+
+    const btnLimpiar = document.querySelector(
+        ".card-footer button[type='button']:nth-child(2)"
+    );
+
+    if (btnLimpiar) {
+        btnLimpiar.style.display = "none";
+    }
+
+    const btnCancelar = document.querySelector(
+        ".card-footer button[type='button']"
+    );
+
+    if (btnCancelar) {
+        btnCancelar.textContent = "Cerrar";
+    }
+
+},
+
+};
+
+</script>

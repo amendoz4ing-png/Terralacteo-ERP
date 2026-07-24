@@ -1,0 +1,137 @@
+<script>
+
+const TABLE = {
+
+    render: function(datos){
+
+        if(!datos || datos.length === 0){
+
+            document.getElementById("tabla-head").innerHTML = "";
+            document.getElementById("tabla-registros").innerHTML =
+                "<tr><td>No hay registros</td></tr>";
+
+            return;
+        }
+
+        let columnas;
+
+if (APP.currentModule === "produccion") {
+
+    columnas = [
+        "ID_Lote_Produccion",
+        "ID_Producto",
+        "Estado_Produccion",
+        "ID_Tanque",
+        "Litros_Consumidos",
+        "Kilos_Producidos",
+        "Responsable",
+        "Fecha_Produccion"
+    ];
+
+} else {
+
+    columnas = Object.keys(datos[0]);
+
+}
+
+        // Encabezados
+const etiquetas = {
+    ID_Lote_Produccion: "Lote",
+    ID_Producto: "Producto",
+    Estado_Produccion: "Estado",
+    ID_Tanque: "Tanque",
+    Litros_Consumidos: "Leche (L)",
+    Kilos_Producidos: "Producción (kg)",
+    Responsable: "Responsable",
+    Fecha_Produccion: "Fecha"
+};
+
+let head = "<tr>";
+
+columnas.forEach(col => {
+
+    head += `<th>${etiquetas[col] || col}</th>`;
+
+});
+
+head += "</tr>";
+
+
+        document.getElementById("tabla-head").innerHTML = head;
+
+        // Filas
+        let body = "";
+
+        datos.forEach(fila => {
+
+            body += "<tr>";
+
+            columnas.forEach(col => {
+
+                let valor = fila[col];
+
+if (valor === null || valor === undefined) {
+    valor = "";
+}
+
+// Formato de fecha
+if (col === "Fecha_Produccion" && valor) {
+
+    const fecha = new Date(valor);
+
+    valor = fecha.toLocaleDateString("es-CO");
+
+}
+
+// Formato de litros
+if (col === "Litros_Consumidos") {
+
+    valor = Number(valor).toLocaleString("es-CO") + " L";
+
+}
+
+// Formato de kilos
+if (col === "Kilos_Producidos") {
+
+    valor = Number(valor).toLocaleString("es-CO") + " kg";
+
+}
+
+// Estado con badge
+if (col === "Estado_Produccion") {
+
+    if (valor === "FINALIZADA") {
+
+        valor = `
+            <span class="badge badge-success">
+                🟢 Finalizada
+            </span>
+        `;
+
+    } else if (valor === "EN_PROCESO") {
+
+        valor = `
+            <span class="badge badge-warning">
+                🟡 En proceso
+            </span>
+        `;
+
+    }
+
+}
+
+body += `<td>${valor}</td>`;
+
+            });
+
+            body += "</tr>";
+
+        });
+
+        document.getElementById("tabla-registros").innerHTML = body;
+
+    }
+
+};
+
+</script>

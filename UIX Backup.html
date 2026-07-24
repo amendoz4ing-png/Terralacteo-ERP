@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+
+<base target="_top">
+
+<style>
+
+body{
+
+    margin:0;
+    background:#f4f6f9;
+    font-family:Arial,sans-serif;
+
+}
+
+header{
+
+    background:#1B5E20;
+    color:white;
+    padding:18px;
+    font-size:22px;
+    font-weight:bold;
+
+}
+
+#contenedor{
+
+    width:95%;
+    max-width:900px;
+    margin:30px auto;
+
+}
+
+.grupo{
+
+    background:white;
+    border-radius:10px;
+    padding:20px;
+    margin-bottom:25px;
+    box-shadow:0 2px 8px rgba(0,0,0,.15);
+
+}
+
+.grupo h3{
+
+    margin-top:0;
+    color:#1B5E20;
+
+}
+
+.campo{
+
+    margin-bottom:18px;
+
+}
+
+label{
+
+    display:block;
+    font-weight:bold;
+    margin-bottom:6px;
+
+}
+
+input,
+select,
+textarea{
+
+    width:100%;
+    padding:10px;
+    font-size:14px;
+    border:1px solid #CCC;
+    border-radius:6px;
+    box-sizing:border-box;
+
+}
+
+textarea{
+
+    resize:vertical;
+
+}
+
+button{
+
+    margin-top:20px;
+    background:#2E7D32;
+    color:white;
+    border:none;
+    padding:12px 25px;
+    font-size:15px;
+    border-radius:6px;
+    cursor:pointer;
+
+}
+
+button:hover{
+
+    background:#1B5E20;
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<header id="titulo"></header>
+
+<div id="contenedor"></div>
+
+<script>
+
+const MODULO="<?= modulo ?>";
+
+document.addEventListener("DOMContentLoaded",function(){
+
+    document.getElementById("titulo").innerHTML=MODULO;
+
+    google.script.run
+
+        .withSuccessHandler(dibujarFormulario)
+
+        .obtenerFormulario(MODULO);
+
+});
+
+function dibujarFormulario(campos){
+
+    const contenedor=document.getElementById("contenedor");
+
+    contenedor.innerHTML="";
+
+    let grupos={};
+
+    campos.sort(function(a,b){
+
+        return Number(a.Orden)-Number(b.Orden);
+
+    });
+
+    campos.forEach(function(campo){
+
+        if(campo.Visible!="SI") return;
+
+        if(!grupos[campo.Grupo]){
+
+            grupos[campo.Grupo]=document.createElement("div");
+
+            grupos[campo.Grupo].className="grupo";
+
+            const titulo=document.createElement("h3");
+
+            titulo.innerHTML=campo.Grupo;
+
+            grupos[campo.Grupo].appendChild(titulo);
+
+            contenedor.appendChild(grupos[campo.Grupo]);
+
+        }
+
+        const div=document.createElement("div");
+
+        div.className="campo";
+
+        const label=document.createElement("label");
+
+        label.innerHTML=campo.Campo;
+
+        div.appendChild(label);
+
+        let control;
+
+        switch(campo.Tipo_Control){
+
+            case "Número":
+
+                control=document.createElement("input");
+                control.type="number";
+                break;
+
+            case "Fecha":
+
+                control=document.createElement("input");
+                control.type="date";
+                break;
+
+            case "Hora":
+
+                control=document.createElement("input");
+                control.type="time";
+                break;
+
+            case "Texto largo":
+
+                control=document.createElement("textarea");
+                control.rows=4;
+                break;
+
+            case "Lista desplegable":
+
+                control=document.createElement("select");
+
+                const op=document.createElement("option");
+
+                op.value="";
+
+                op.innerHTML="Seleccione...";
+
+                control.appendChild(op);
+
+                break;
+
+            default:
+
+                control=document.createElement("input");
+
+                control.type="text";
+
+        }
+
+        control.id=campo.Campo;
+
+        if(campo.Editable!="SI"){
+
+            control.disabled=true;
+
+        }
+
+        if(campo.Obligatorio=="SI"){
+
+            control.required=true;
+
+        }
+
+        if(campo.Valor_Por_Defecto=="Hoy"){
+
+            control.value=new Date().toISOString().substring(0,10);
+
+        }
+
+        if(campo.Valor_Por_Defecto=="Ahora"){
+
+            const d=new Date();
+
+            control.value=d.toTimeString().substring(0,5);
+
+        }
+
+        div.appendChild(control);
+
+        grupos[campo.Grupo].appendChild(div);
+
+    });
+
+    const boton=document.createElement("button");
+
+    boton.innerHTML="Guardar";
+
+    boton.onclick=function(){
+
+    const datos={};
+
+    datos.modulo=MODULO;
+
+    campos.forEach(function(c){
+
+        if(c.Visible!="SI") return;
+
+        const control=document.getElementById(c.Campo);
+
+        if(control){
+
+            datos[c.Campo]=control.value;
+
+        }
+
+    });
+
+    google.script.run
+
+      .withSuccessHandler(function(){
+
+          alert("Registro guardado correctamente.");
+
+          location.reload();
+
+      })
+
+      .withFailureHandler(function(e){
+
+          alert(e.message);
+
+      })
+
+      .guardarFormulario(datos);
+
+};
+
+    contenedor.appendChild(boton);
+
+}
+
+</script>
+
+</body>
+
+</html>

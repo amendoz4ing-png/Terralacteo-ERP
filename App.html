@@ -1,0 +1,1686 @@
+<script>
+/**
+ * ============================================================
+ * TERRALÁCTEO - APLICACIÓN PRINCIPAL
+ * ============================================================
+ */
+
+const APP = {
+
+    currentModule: 'dashboard',
+
+   tablaOriginal: [],
+
+tablaFiltrada: [],
+
+busquedaGlobal: "",
+
+filtros: {},
+
+moduloActual: "",
+
+paginaActual: 1,
+
+registrosPorPagina: 25,
+
+ordenActual:{
+    columna:null,
+    asc:true
+},
+
+catalogos: {},
+    
+    /**
+     * Inicializa la aplicación
+     */
+    init: async function() {
+
+    LOG.info('Inicializando ERP Terralácteo...');
+
+    this.catalogos = await API.obtenerCatalogos();
+    this.catalogos.proveedores = Object.fromEntries(
+
+    this.catalogos.proveedores.map(p => [
+
+        p.ID_Proveedor,
+        p.Razon_Social
+
+    ])
+
+);
+
+if (this.catalogos.productos) {
+
+    this.catalogos.productos = Object.fromEntries(
+
+        this.catalogos.productos.map(p => [
+
+            p.ID_Producto,
+            p.Nombre_Producto
+
+        ])
+
+    );
+
+}
+
+if (this.catalogos.tanques) {
+
+    this.catalogos.tanques = Object.fromEntries(
+
+        this.catalogos.tanques.map(t => [
+
+            t.ID_Tanque,
+            t.Nombre_Tanque
+
+        ])
+
+    );
+
+}
+
+    console.log("CATÁLOGOS:", this.catalogos);
+
+    console.log("PROVEEDORES", this.catalogos.proveedores);
+
+console.log("PRODUCTOS", this.catalogos.productos);
+
+console.log("TANQUES", this.catalogos.tanques);
+
+    
+        // Adjuntar event listeners a la navegación
+        this.attachNavEvents();
+        
+        // Cargar dashboard por defecto
+        this.loadModule('dashboard');
+        
+        LOG.info('ERP Terralácteo inicializado ✓');
+    },
+    
+    /**
+     * Adjunta eventos a los botones de navegación
+     */
+    attachNavEvents: function() {
+        const navItems = document.querySelectorAll('.nav-item');
+        
+        navItems.forEach(item => {
+            item.addEventListener('click', (e) => {
+                const module = item.dataset.module;
+                if (module) {
+                    this.loadModule(module);
+                }
+            });
+        });
+        
+        // Botón de nuevo registro
+        const btnNew = document.getElementById('btn-new');
+        if (btnNew) {
+            btnNew.addEventListener('click', () => {
+                // Se configurará según el módulo activo
+            });
+        }
+    },
+    
+    /**
+     * Carga un módulo
+     */
+    loadModule: function(module) {
+        LOG.info(`Cargando módulo: ${module}`);
+        
+        // Actualizar clase activa en el sidebar
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.classList.remove('active');
+        });
+        
+        const activeItem = document.querySelector(`[data-module="${module}"]`);
+        if (activeItem) {
+            activeItem.classList.add('active');
+        }
+        
+        // Actualizar título
+        UI_HELPERS.setPageTitle(this.getModuleTitle(module));
+        
+        // Cargar contenido del módulo
+        switch (module) {
+            case 'dashboard':
+                this.loadDashboard();
+                break;
+            case 'recepcion':
+                this.loadRecepcion();
+                break;
+            case 'produccion':
+                this.loadProduccion();
+                break;
+            case 'compras':
+                this.loadCompras();
+                break;
+            case 'inventario':
+                this.loadInventario();
+                break;
+            case 'despachos':
+                this.loadDespachos();
+                break;
+            case 'facturacion':
+                this.loadFacturacion();
+                break;
+            case 'pagos':
+                this.loadPagos();
+                break;
+            case 'clientes':
+                this.loadClientes();
+                break;
+            case 'proveedores':
+                this.loadProveedores();
+                break;
+            case 'configuracion':
+                this.loadConfiguracion();
+                break;
+            case 'ayuda':
+                this.loadAyuda();
+                break;
+            default:
+                UI_HELPERS.showEmptyState('🚧', 'Módulo en construcción', 'Este módulo aún no está disponible');
+        }
+        
+        this.currentModule = module;
+    },
+    
+    /**
+     * Retorna el título de un módulo
+     */
+    getModuleTitle: function(module) {
+        const titles = {
+            dashboard: 'Dashboard',
+            recepcion: 'Recepción de Leche',
+            produccion: 'Producción',
+            compras: 'Compras',
+            inventario: 'Inventario',
+            despachos: 'Despachos',
+            facturacion: 'Facturación',
+            pagos: 'Pagos',
+            clientes: 'Clientes',
+            proveedores: 'Proveedores',
+            configuracion: 'Configuración',
+            ayuda: 'Ayuda'
+        };
+        return titles[module] || 'ERP Terralácteo';
+    },
+    
+    /**
+     * Carga el dashboard
+     */
+    loadDashboard: function() {
+        UI_HELPERS.setNewButtonVisible(false);
+        DASHBOARD.load();
+    },
+    
+    /**
+     * Carga módulo Recepción
+     */
+    loadRecepcion: function() {
+        UI_HELPERS.setNewButtonVisible(true, () => {
+            FORMS.generate('Recepción');
+        });
+        this.loadModuleList('Recepción de Leche', 'recepcion');
+    },
+    
+    /**
+     * Carga módulo Producción
+     */
+    loadProduccion: function() {
+        UI_HELPERS.setNewButtonVisible(true, () => {
+            FORMS.generate('Producción');
+        });
+        this.loadModuleList('Producción', 'produccion');
+    },
+    
+    /**
+     * Carga módulo Compras
+     */
+    loadCompras: function() {
+        UI_HELPERS.setNewButtonVisible(true, () => {
+            FORMS.generate('Compras');
+        });
+        this.loadModuleList('Compras', 'compras');
+    },
+    
+    /**
+     * Carga módulo Inventario
+     */
+    loadInventario: function() {
+        UI_HELPERS.setNewButtonVisible(false);
+        this.loadModuleList('Inventario de Productos', 'inventario');
+    },
+    
+    /**
+     * Carga módulo Despachos
+     */
+    loadDespachos: function() {
+        UI_HELPERS.setNewButtonVisible(true, () => {
+            FORMS.generate('Despachos');
+        });
+        this.loadModuleList('Despachos', 'despachos');
+    },
+    
+    /**
+     * Carga módulo Facturación
+     */
+    loadFacturacion: function() {
+        UI_HELPERS.setNewButtonVisible(true, () => {
+            FORMS.generate('Facturación');
+        });
+        this.loadModuleList('Facturación', 'facturacion');
+    },
+    
+    /**
+     * Carga módulo Pagos
+     */
+    loadPagos: function() {
+        UI_HELPERS.setNewButtonVisible(true, () => {
+            FORMS.generate('Pagos');
+        });
+        this.loadModuleList('Pagos', 'pagos');
+    },
+    
+    /**
+     * Carga módulo Clientes
+     */
+    loadClientes: function() {
+        UI_HELPERS.setNewButtonVisible(true, () => {
+            FORMS.generate('Clientes');
+        });
+        this.loadModuleList('Clientes', 'clientes');
+    },
+    
+    /**
+     * Carga módulo Proveedores
+     */
+    loadProveedores: function() {
+        UI_HELPERS.setNewButtonVisible(true, () => {
+            FORMS.generate('Proveedores');
+        });
+        this.loadModuleList('Proveedores', 'proveedores');
+    },
+    
+    /**
+     * Carga Configuración
+     */
+    loadConfiguracion: function() {
+        UI_HELPERS.setNewButtonVisible(false);
+        const html = `
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Configuración</h2>
+                    <p class="card-subtitle">Parámetros del sistema ERP</p>
+                </div>
+                <div class="card-body">
+                    <div class="form-group">
+                        <label>Nombre de la Empresa</label>
+                        <input type="text" value="Terralácteo" disabled>
+                    </div>
+                    <div class="form-group">
+                        <label>Moneda</label>
+                        <input type="text" value="USD" disabled>
+                    </div>
+                    <div class="form-group">
+                        <label>Zona Horaria</label>
+                        <input type="text" value="America/Caracas" disabled>
+                    </div>
+                </div>
+            </div>
+        `;
+        UI_HELPERS.loadContent(html);
+
+
+        
+    },
+    
+    /**
+     * Carga la página de Ayuda
+     */
+    loadAyuda: function() {
+        UI_HELPERS.setNewButtonVisible(false);
+        const html = `
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Ayuda</h2>
+                    <p class="card-subtitle">Documentación y soporte</p>
+                </div>
+                <div class="card-body">
+                    <h3 style="color: var(--color-primary); margin-top: 0;">Módulos Disponibles</h3>
+                    <ul style="line-height: 1.8;">
+                        <li><strong>Dashboard:</strong> Vista general con KPIs y alertas</li>
+                        <li><strong>Recepción:</strong> Registro de leche recibida de proveedores</li>
+                        <li><strong>Producción:</strong> Gestión del proceso de elaboración de quesos</li>
+                        <li><strong>Compras:</strong> Orden de compras de insumos</li>
+                        <li><strong>Inventario:</strong> Control de stock de insumos y productos</li>
+                        <li><strong>Despachos:</strong> Gestión de envíos a clientes</li>
+                        <li><strong>Facturación:</strong> Emisión de facturas</li>
+                        <li><strong>Pagos:</strong> Registro de transacciones</li>
+                        <li><strong>Clientes:</strong> Catálogo de clientes</li>
+                        <li><strong>Proveedores:</strong> Catálogo de proveedores</li>
+                    </ul>
+                    
+                    <h3 style="color: var(--color-primary); margin-top: 24px;">Soporte Técnico</h3>
+                    <p>Para reportar problemas o solicitar soporte, contacte al equipo técnico.</p>
+                    <p style="color: var(--color-gray-500);">Versión ERP Terralácteo 1.0.0</p>
+                </div>
+            </div>
+        `;
+        UI_HELPERS.loadContent(html);
+    },
+    
+    /**
+     * Carga lista de registros de un módulo
+     */
+    /**
+ * Carga la gestión de registros de un módulo
+ */
+loadModuleList: async function(titulo, modulo) {
+
+    UI_HELPERS.showLoader();
+
+    try {
+
+        const hoja = {
+    recepcion: "06_Recepcion_Leche",
+    produccion: "07_Produccion",
+    compras: "10_Compras",
+    inventario: "14_Inventario_PT",
+    despachos: "09_Despachos",
+    facturacion: "22_Facturacion",
+    pagos: "33_Pagos",
+    clientes: "05_Clientes",
+    proveedores: "04_Proveedores"
+    }[modulo];
+
+        const datos = await API.obtenerLista(hoja);
+
+let datosFiltrados = datos;
+
+if (modulo === "produccion") {
+
+    datosFiltrados = datos.filter(fila =>
+
+        fila.ID_Producto &&
+        Number(fila.Litros_Consumidos) > 0 &&
+        Number(fila.Kilos_Producidos) > 0
+
+    );
+
+    datosFiltrados.sort((a, b) => {
+
+        const fecha = new Date(b.Fecha_Produccion) - new Date(a.Fecha_Produccion);
+
+        if (fecha !== 0) return fecha;
+
+        return String(b.ID_Lote_Produccion).localeCompare(
+            String(a.ID_Lote_Produccion),
+            undefined,
+            { numeric: true }
+        );
+
+    });
+
+}
+
+        this.tablaOriginal = [...datosFiltrados];
+
+this.tablaFiltrada = [...datosFiltrados];
+
+
+        console.log("DATOS:", datos);
+        console.log("TIPO:", typeof datos);
+        console.log("ES ARRAY:", Array.isArray(datos));
+        console.log(datos);
+        //alert("Registros: " + datos.length);
+
+        let html = `
+<div class="card">
+
+    <div class="card-header">
+        <h2 class="card-title">${titulo}</h2>
+        <p class="card-subtitle">Gestión de registros</p>
+    </div>
+
+    <div class="card-body">
+
+        <div class="table-toolbar">
+
+            <input
+                type="text"
+                id="txtBuscar"
+                class="input-search"
+                placeholder="🔍 Buscar..."
+            >
+
+            <div class="toolbar-buttons">
+
+    <label style="display:flex;align-items:center;gap:8px;">
+
+        Mostrar
+
+        <select id="selRegistrosPagina">
+
+            <option value="10">10</option>
+            <option value="25" selected>25</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+
+        </select>
+
+        registros
+
+    </label>
+
+    <button
+        class="btn-secondary"
+        id="btnExcel">
+
+        📊 Excel
+
+    </button>
+
+    <button
+        class="btn-secondary"
+        id="btnPDF">
+
+        📄 PDF
+
+    </button>
+
+    <button
+        class="btn-secondary"
+        id="btnImprimir">
+
+        🖨️ Imprimir
+
+    </button>
+
+    <button
+        class="btn-secondary"
+        id="btnActualizar">
+
+        🔄 Actualizar
+
+    </button>
+
+</div>
+
+        </div>
+
+        <div style="overflow-x:auto;">
+
+            <table class="table" style="width:100%;border-collapse:collapse;">
+
+                <thead id="tabla-head"></thead>
+
+                <tbody id="tabla-registros"></tbody>
+
+            </table>
+
+</div>
+
+<div id="paginacion" class="table-pagination"></div>
+
+</div>
+
+</div>
+
+        `;
+
+        UI_HELPERS.loadContent(html);
+
+        
+        this.renderTabla(this.tablaFiltrada, modulo);
+
+// ===========================
+// Buscador
+// ===========================
+
+const txtBuscar = document.getElementById("txtBuscar");
+
+txtBuscar.addEventListener("input", (e) => {
+
+    this.busquedaGlobal = e.target.value.trim();
+
+    this.aplicarFiltros(modulo);
+
+});
+
+// ===========================
+// Registros por página
+// ===========================
+
+const selRegistros = document.getElementById("selRegistrosPagina");
+
+selRegistros.value = this.registrosPorPagina;
+
+selRegistros.addEventListener("change", (e) => {
+
+    this.registrosPorPagina = Number(e.target.value);
+
+    this.paginaActual = 1;
+
+    this.renderTabla(this.tablaFiltrada, modulo);
+
+});
+
+
+
+// ===========================
+// Botón Actualizar
+// ===========================
+
+document
+    .getElementById("btnActualizar")
+    .addEventListener("click", async () => {
+
+        UI_HELPERS.showLoader();
+
+        await this.loadModule(modulo);
+
+    });
+
+    // ===========================
+// Botón Excel
+// ===========================
+
+document
+    .getElementById("btnExcel")
+    ?.addEventListener("click", () => {
+
+        this.exportarExcel(modulo);
+
+    });
+
+// ===========================
+// Botón PDF
+// ===========================
+
+document
+    .getElementById("btnPDF")
+    ?.addEventListener("click", () => {
+
+        this.exportarPDF(modulo);
+
+    });
+
+// ===========================
+// Botón Imprimir
+// ===========================
+
+document
+    .getElementById("btnImprimir")
+    ?.addEventListener("click", () => {
+
+        this.imprimirTabla();
+
+    });
+
+
+
+} catch (e) {
+
+    console.error(e);
+
+    UI_HELPERS.showError(
+        "No fue posible cargar los registros",
+        e.message
+    );
+
+}
+
+},
+
+
+columnasBonitas: {
+
+    ID_Proveedor: "Proveedor",
+    ID_Cliente: "Cliente",
+    Numero_Lote_Interno: "Lote",
+    Cantidad_Recibida: "Cantidad (L)",
+    Cantidad_Utilizada: "Cantidad",
+    Cantidad: "Cantidad",
+    Total_Compra: "Total",
+    Precio_Unitario: "Precio",
+    Estado_Recepcion: "Estado",
+    Estado: "Estado",
+    Fecha: "Fecha",
+    Hora: "Hora",
+    ID_Lote_Produccion: "Lote",
+    ID_Lote_Leche: "Lote Leche",
+    Fecha_Produccion: "Fecha",
+    ID_Producto: "Producto",
+    ID_Tanque: "Tanque",
+    Litros_Consumidos: "Leche (L)",
+    Kilos_Producidos: "Producción (kg)",
+    Rendimiento: "Rendimiento",
+
+},
+
+configTablas: {
+
+    recepcion: {
+
+        id: "ID_Recepcion",
+
+        acciones: [
+            "ver",
+            "editar",
+            "eliminar"
+        ],
+
+        columnas: [
+
+            {
+                campo: "Fecha",
+                formato: "fecha"
+            },
+
+            {
+                campo: "Hora",
+                formato: "hora"
+            },
+
+            {
+                campo: "Numero_Lote_Interno"
+            },
+
+            {
+                campo: "ID_Proveedor",
+                tipo: "lookup",
+                catalogo: "proveedores"
+            },
+
+            {
+                campo: "Cantidad_Recibida",
+                formato: "numero",
+                decimales: 2
+            },
+
+            {
+                campo: "Estado_Recepcion",
+                formato: "badge"
+            }
+
+        ]
+
+    },
+
+    produccion: {
+
+        id: "ID_Lote_Produccion",
+
+        acciones: [
+            "ver",
+            "editar",
+            "eliminar"
+        ],
+
+        columnas: [
+
+    { campo: "ID_Lote_Produccion" },
+
+    {
+        campo: "Fecha_Produccion",
+        formato: "fecha"
+    },
+
+    {
+        campo: "ID_Producto",
+        tipo: "lookup",
+        catalogo: "productos"
+    },
+
+
+    {
+        campo: "Litros_Consumidos",
+        formato: "numero",
+        decimales: 2
+    },
+
+    {
+        campo: "Kilos_Producidos",
+        formato: "numero",
+        decimales: 2
+    },
+
+{
+    campo: "Rendimiento",
+    formato: "rendimiento"
+}
+
+
+]   // ← cierra el arreglo columnas
+
+}   // ← cierra el objeto produccion
+
+}   // ← cierra configTablas
+
+
+,
+   
+
+renderTabla: function(datos, modulo){
+  this.moduloActual = modulo;
+
+  console.log("Módulo:", modulo);
+console.log("Config:", this.configTablas?.[modulo]);
+
+    if(!datos || datos.length === 0){
+
+        document.getElementById("tabla-head").innerHTML = "";
+
+        document.getElementById("tabla-registros").innerHTML =
+            "<tr><td>No hay registros</td></tr>";
+
+        return;
+    }
+
+    let columnas;
+
+if (
+    this.configTablas[modulo] &&
+    this.configTablas[modulo].columnas
+) {
+
+    columnas = this.configTablas[modulo].columnas;
+
+} else {
+
+    columnas = Object.keys(datos[0]);
+
+}
+
+    // Encabezados
+    let head = "<tr>";
+
+    columnas.forEach(columna => {
+
+    const campo = columna.campo || columna;
+
+    const titulo = this.columnasBonitas[campo] || campo;
+
+    let icono = "";
+
+    if (this.ordenActual.columna === campo) {
+        icono = this.ordenActual.asc ? " ▲" : " ▼";
+    }
+
+    head += `
+        <th
+            class="th-ordenable"
+            data-campo="${campo}">
+            ${titulo}${icono}
+        </th>
+    `;
+
+});
+
+
+if (
+
+    this.configTablas[modulo]?.acciones?.length
+
+){
+
+    head += "<th style='width:120px'>Acciones</th>";
+
+}
+
+    head += "</tr>";
+
+// ===========================
+// Fila de filtros
+// ===========================
+
+head += "<tr class='fila-filtros'>";
+
+columnas.forEach(columna => {
+
+    const campo = columna.campo || columna;
+
+    let filtroHTML = "";
+
+if (
+    columna.tipo === "lookup" ||
+    columna.formato === "badge"
+){
+
+    const opciones = this.obtenerOpcionesFiltro(columna, datos);
+
+filtroHTML = `
+<select
+    class="input-filtro"
+    data-campo="${campo}">
+
+    <option value="">Todos</option>
+
+    ${opciones.map(op=>`
+
+        <option
+            value="${op.value}"
+            ${this.filtros[campo]===op.value?"selected":""}>
+
+            ${op.text}
+
+        </option>
+
+    `).join("")}
+
+</select>
+`;
+
+}else if(columna.formato === "fecha"){
+
+    filtroHTML = `
+        <input
+            type="date"
+            class="input-filtro"
+            data-campo="${campo}"
+            value="${this.filtros[campo] || ""}">
+    `;
+
+}else{
+
+    filtroHTML = `
+        <input
+            type="text"
+            class="input-filtro"
+            data-campo="${campo}"
+            value="${this.filtros[campo] || ""}"
+            placeholder="Filtrar...">
+    `;
+
+}
+
+head += `<th>${filtroHTML}</th>`;
+
+
+});
+
+if (this.configTablas[modulo]?.acciones?.length) {
+
+    head += "<th></th>";
+
+}
+
+head += "</tr>";
+
+document.getElementById("tabla-head").innerHTML = head;
+
+
+    // Eventos de ordenamiento
+document
+    .querySelectorAll(".th-ordenable")
+    .forEach(th => {
+
+        th.onclick = () => {
+
+            const campo = th.dataset.campo;
+
+            this.ordenarTabla(campo, modulo);
+
+        };
+
+    });
+
+    // ===========================
+// Eventos de filtros
+// ===========================
+
+document
+    .querySelectorAll(".input-filtro")
+    .forEach(control => {
+
+        const actualizarFiltro = (e) => {
+
+            const campo = e.target.dataset.campo;
+
+            this.filtros[campo] = e.target.value;
+
+            this.aplicarFiltros(modulo);
+
+        };
+
+        control.addEventListener("input", actualizarFiltro);
+
+        control.addEventListener("change", actualizarFiltro);
+
+    });
+
+
+
+
+    // Filas
+    // ===========================
+// Paginación
+// ===========================
+
+const inicio = (this.paginaActual - 1) * this.registrosPorPagina;
+
+const fin = inicio + this.registrosPorPagina;
+
+const datosPagina = datos.slice(inicio, fin);
+
+// ===========================
+// Filas
+// ===========================
+
+let body = "";
+
+datosPagina.forEach(fila => {
+
+        body += "<tr>";
+
+        columnas.forEach(columna => {
+
+    const campo = columna.campo || columna;
+
+    let valor = fila[campo];
+
+    if (
+
+    columna.tipo === "lookup" &&
+
+    columna.catalogo &&
+
+    this.catalogos[columna.catalogo]
+
+){
+
+    valor = this.catalogos[columna.catalogo][valor] || valor;
+
+}
+
+
+
+switch (columna.formato) {
+
+    case "fecha":
+
+    if (valor) {
+
+        const fecha = new Date(valor);
+
+        if (!isNaN(fecha)) {
+
+            valor = fecha.toLocaleDateString("es-CO");
+
+        }
+
+    }
+
+    break;
+
+    case "hora":
+
+        if (typeof valor === "string") {
+            valor = valor.substring(11, 19);
+        }
+
+        break;
+
+    case "numero":
+
+        if (valor !== "" && !isNaN(valor)) {
+            valor = Number(valor).toFixed(columna.decimales || 0);
+        }
+
+        break;
+        case "rendimiento":
+
+    const litros = Number(fila.Litros_Consumidos);
+    const kilos = Number(fila.Kilos_Producidos);
+
+    if (litros > 0 && kilos > 0) {
+
+        const porcentaje = (kilos / litros) * 100;
+
+        const litrosPorKg = litros / kilos;
+
+        let claseRendimiento = "rendimiento-bueno";
+
+if (litrosPorKg >= 8.3) {
+
+    claseRendimiento = "rendimiento-malo";
+
+} else if (litrosPorKg >= 7.8) {
+
+    claseRendimiento = "rendimiento-regular";
+
+}
+
+        valor = `
+    <div class="rendimiento">
+        <div class="rendimiento-ratio ${claseRendimiento}">
+            ${litrosPorKg.toFixed(2)} L/kg
+        </div>
+        <div class="rendimiento-porcentaje">
+            ${porcentaje.toFixed(1)}%
+        </div>
+    </div>
+`;
+    } else {
+
+        valor = "-";
+
+    }
+
+    break;
+
+    case "badge":
+
+    let clase = "badge";
+
+    switch (valor) {
+
+        case "FINALIZADA":
+            clase += " badge-success";
+            valor = "🟢 Finalizada";
+            break;
+
+        case "EN_PROCESO":
+            clase += " badge-warning";
+            valor = "🟡 En proceso";
+            break;
+
+        case "ANULADA":
+            clase += " badge-danger";
+            valor = "🔴 Anulada";
+            break;
+
+    }
+
+    valor = `<span class="${clase}">${valor}</span>`;
+
+    break;
+
+}
+
+    if (valor === null || valor === undefined) {
+        valor = "";
+    }
+
+    
+    let claseCelda = "";
+
+if (
+    columna.formato === "numero" ||
+    columna.formato === "rendimiento"
+) {
+    claseCelda = " class='td-numero'";
+}
+
+body += `<td${claseCelda}>${valor}</td>`;
+
+});
+
+if (this.configTablas[modulo]?.acciones?.length){
+
+    body += "<td>";
+
+    const config = this.configTablas[modulo];
+const acciones = config.acciones;
+const idRegistro = fila[config.id];
+
+    if (acciones.includes("ver")) {
+    body += `
+<button
+    class="btn-icon btn-ver"
+    data-id="${idRegistro}">
+    👁️
+</button>`;
+}
+
+    if (acciones.includes("editar")) {
+        body += `
+<button
+    class="btn-icon btn-editar"
+    data-id="${idRegistro}">
+    ✏️
+</button>`;
+    }
+
+    if (acciones.includes("eliminar")) {
+        body += `
+<button
+    class="btn-icon btn-eliminar"
+    data-id="${idRegistro}">
+    🗑️
+</button>`;
+    }
+
+    body += "</td>";
+
+}
+
+        body += "</tr>";
+
+    });
+
+    document.getElementById("tabla-registros").innerHTML = body;
+    
+
+    const tabla = document.getElementById("tabla-registros");
+    console.log("Listener registrado", tabla);
+
+tabla.onclick = (e) => {
+
+    console.log("CLICK DETECTADO", e.target);
+
+    const boton = e.target.closest(".btn-icon");
+
+    if (!boton) return;
+
+    const id = boton.dataset.id;
+
+    if (boton.classList.contains("btn-ver")) {
+        this.verRegistro(modulo, id);
+    }
+
+    if (boton.classList.contains("btn-editar")) {
+        this.editarRegistro(modulo, id);
+    }
+
+    if (boton.classList.contains("btn-eliminar")) {
+        this.eliminarRegistro(modulo, id);
+    }
+
+};
+this.renderPaginacion(datos.length);
+
+},   // ← ESTA LÍNEA FALTA
+
+/**
+ * Ordena la tabla por una columna
+ */
+ordenarTabla: function(campo, modulo){
+
+    // Cambiar ASC/DESC
+    if (this.ordenActual.columna === campo) {
+
+        this.ordenActual.asc = !this.ordenActual.asc;
+
+    } else {
+
+        this.ordenActual.columna = campo;
+        this.ordenActual.asc = true;
+
+    }
+
+    const asc = this.ordenActual.asc;
+
+    const datosOrdenados = [...this.tablaFiltrada];
+
+    datosOrdenados.sort((a, b) => {
+
+        let va = a[campo];
+        let vb = b[campo];
+
+        if (va == null) va = "";
+        if (vb == null) vb = "";
+
+        // Número
+        if (!isNaN(va) && !isNaN(vb)) {
+
+            return asc
+                ? Number(va) - Number(vb)
+                : Number(vb) - Number(va);
+
+        }
+
+        // Fecha
+        const fa = new Date(va);
+        const fb = new Date(vb);
+
+        if (!isNaN(fa) && !isNaN(fb)) {
+
+            return asc
+                ? fa - fb
+                : fb - fa;
+
+        }
+
+        // Texto
+        return asc
+            ? String(va).localeCompare(String(vb), undefined, {numeric:true})
+            : String(vb).localeCompare(String(va), undefined, {numeric:true});
+
+    });
+
+    this.tablaFiltrada = datosOrdenados;
+
+    this.renderTabla(datosOrdenados, modulo);
+
+},
+
+/**
+ * Formatea un valor para mostrar y buscar
+ */
+formatearValor: function(fila, columna){
+
+    const campo = columna.campo || columna;
+
+    let valor = fila[campo];
+
+    if (
+        columna.tipo === "lookup" &&
+        columna.catalogo &&
+        this.catalogos[columna.catalogo]
+    ) {
+        valor = this.catalogos[columna.catalogo][valor] || valor;
+    }
+
+    switch (columna.formato) {
+
+        case "fecha":
+
+            if (valor) {
+
+                const fecha = new Date(valor);
+
+                if (!isNaN(fecha)) {
+                    valor = fecha.toLocaleDateString("es-CO");
+                }
+
+            }
+
+            break;
+
+        case "hora":
+
+            if (typeof valor === "string") {
+                valor = valor.substring(11,19);
+            }
+
+            break;
+
+        case "numero":
+
+            if (valor !== "" && !isNaN(valor)) {
+                valor = Number(valor).toFixed(columna.decimales || 0);
+            }
+
+            break;
+    }
+
+    if (valor === null || valor === undefined) {
+        valor = "";
+    }
+
+    return String(valor);
+
+},
+
+/**
+ * Obtiene las opciones para un filtro
+ */
+obtenerOpcionesFiltro: function(columna, datos){
+
+    const campo = columna.campo || columna;
+
+    // ===========================
+    // Lookup
+    // ===========================
+
+    if (
+        columna.tipo === "lookup" &&
+        columna.catalogo &&
+        this.catalogos[columna.catalogo]
+    ){
+
+        return Object.entries(this.catalogos[columna.catalogo])
+            .map(([id,nombre])=>({
+                value:id,
+                text:nombre
+            }));
+
+    }
+
+    // ===========================
+    // Badge / Estado
+    // ===========================
+
+    const valores = [...new Set(
+
+        datos
+            .map(f=>f[campo])
+            .filter(v=>v!=="" && v!=null)
+
+    )];
+
+    return valores.map(v=>({
+
+        value:v,
+
+        text:v
+
+    }));
+
+},
+
+
+
+/**
+ * Aplica búsqueda global y filtros por columna
+ */
+aplicarFiltros: function(modulo){
+
+    let datos = [...this.tablaOriginal];
+
+    // ===========================
+// Búsqueda global
+// ===========================
+
+if (this.busquedaGlobal) {
+
+    const texto = this.busquedaGlobal.toLowerCase();
+
+    const columnas =
+        this.configTablas[modulo]?.columnas ||
+        Object.keys(this.tablaOriginal[0]);
+
+    datos = datos.filter(fila =>
+
+        columnas.some(columna => {
+
+            const valor = this.formatearValor(fila, columna);
+
+            return valor.toLowerCase().includes(texto);
+
+        })
+
+    );
+
+}
+
+
+
+    // ===========================
+    // Filtros por columna
+    // ===========================
+
+    Object.entries(this.filtros).forEach(([campo, filtro]) => {
+
+        if (!filtro) return;
+
+        const texto = filtro.toLowerCase();
+
+        datos = datos.filter(fila => {
+
+            const valor = String(fila[campo] ?? "")
+                .toLowerCase();
+
+            return valor.includes(texto);
+
+        });
+
+    });
+
+    this.tablaFiltrada = datos;
+
+    this.paginaActual = 1;
+
+    this.renderTabla(this.tablaFiltrada, modulo);
+
+},
+
+
+
+/**
+ * Abre un registro en modo edición
+ */
+editarRegistro: function(modulo, id) {
+
+    console.log("Editar registro:", modulo, id);
+
+    const config = this.configTablas[modulo];
+
+    if (!config) {
+        console.error("No existe configuración para:", modulo);
+        return;
+    }
+
+    const campoId = config.id;
+
+    const registro = this.tablaOriginal.find(r => r[campoId] === id);
+
+    if (!registro) {
+        console.error("No se encontró el registro:", id);
+        return;
+    }
+
+    const moduloFormulario = {
+    recepcion: "Recepción",
+    produccion: "Producción",
+    compras: "Compras",
+    despachos: "Despachos",
+    facturacion: "Facturación",
+    pagos: "Pagos",
+    clientes: "Clientes",
+    proveedores: "Proveedores"
+}[modulo];
+
+console.log("Módulo formulario:", moduloFormulario);
+console.log("Registro:", registro);
+
+FORMS.generate(moduloFormulario, registro);
+
+},
+/**
+ * Abre un registro en modo consulta
+ */
+verRegistro: function(modulo, id) {
+
+    console.log("Ver registro:", modulo, id);
+
+    const config = this.configTablas[modulo];
+
+    if (!config) {
+        console.error("No existe configuración para:", modulo);
+        return;
+    }
+    const campoId = config.id;
+
+    const registro = this.tablaOriginal.find(r => r[campoId] === id);
+
+    if (!registro) {
+        console.error("No se encontró el registro:", id);
+        return;
+    }
+
+    const moduloFormulario = {
+        recepcion: "Recepción",
+        produccion: "Producción",
+        compras: "Compras",
+        despachos: "Despachos",
+        facturacion: "Facturación",
+        pagos: "Pagos",
+        clientes: "Clientes",
+        proveedores: "Proveedores"
+    }[modulo];
+
+    FORMS.generate(moduloFormulario, registro, {
+        modo: "ver"
+    });
+
+},
+/**
+ * Elimina un registro
+ */
+eliminarRegistro: async function(modulo, id) {
+
+    const confirmar = confirm(
+        "¿Está seguro de eliminar este registro?\n\nEsta acción no se puede deshacer."
+    );
+
+    if (!confirmar) return;
+    try {
+
+        await API.eliminarFormulario(modulo, id);
+
+        UI_HELPERS.toast(
+            "Registro eliminado correctamente",
+            "success"
+        );
+        this.loadModule(modulo);
+
+    } catch (e) {
+
+        console.error(e);
+
+        UI_HELPERS.toast(
+            e.message,
+            "error"
+        );
+    }
+},
+
+renderPaginacion: function(totalRegistros) {
+
+    const totalPaginas = Math.ceil(totalRegistros / this.registrosPorPagina);
+
+    const contenedor = document.getElementById("paginacion");
+
+    const inicio = ((this.paginaActual - 1) * this.registrosPorPagina) + 1;
+
+const fin = Math.min(
+    this.paginaActual * this.registrosPorPagina,
+    totalRegistros
+);
+
+
+
+    if (!contenedor) return;
+
+    if (totalPaginas <= 1) {
+        contenedor.innerHTML = "";
+        return;
+    }
+
+    contenedor.innerHTML = `
+<div class="pagination">
+
+    <button id="btnPaginaAnterior"
+        ${this.paginaActual === 1 ? "disabled" : ""}>
+        ← Anterior
+    </button>
+
+    <div class="pagination-info">
+
+        Mostrando
+        <strong>${inicio}</strong>
+        -
+        <strong>${fin}</strong>
+
+        de
+
+        <strong>${totalRegistros}</strong>
+
+        registros
+
+    </div>
+
+    <div id="numerosPagina" class="pagination-pages"></div>
+
+    <button id="btnPaginaSiguiente"
+        ${this.paginaActual === totalPaginas ? "disabled" : ""}>
+        Siguiente →
+    </button>
+
+</div>
+`;
+
+    document.getElementById("btnPaginaAnterior")?.addEventListener("click", () => {
+
+        this.paginaActual--;
+
+        this.renderTabla(this.tablaFiltrada, this.moduloActual);
+
+    });
+
+    document.getElementById("btnPaginaSiguiente")?.addEventListener("click", () => {
+
+        this.paginaActual++;
+
+        this.renderTabla(this.tablaFiltrada, this.moduloActual);
+
+    });
+
+    const contNumeros = document.getElementById("numerosPagina");
+
+for (let i = 1; i <= totalPaginas; i++) {
+
+    const btn = document.createElement("button");
+
+    btn.textContent = i;
+
+    btn.className = "btn-pagina";
+
+    if (i === this.paginaActual) {
+        btn.classList.add("activa");
+    }
+
+    btn.onclick = () => {
+
+        this.paginaActual = i;
+
+        this.renderTabla(this.tablaFiltrada, this.moduloActual);
+
+    };
+
+    contNumeros.appendChild(btn);
+
+}
+
+
+
+},
+
+exportarExcel:function(modulo){
+
+    console.log("Exportar Excel:", modulo);
+
+},
+
+exportarPDF:function(modulo){
+
+    console.log("Exportar PDF:", modulo);
+
+},
+
+imprimirTabla:function(){
+
+    console.log("Imprimir");
+
+}
+
+
+
+
+};   // ← aquí termina const APP
+/**
+ * Cuando el DOM está listo, inicializar la aplicación
+ */
+document.addEventListener('DOMContentLoaded', function() {
+    if (typeof google !== 'undefined' &&
+        typeof google.script !== 'undefined') {
+
+        APP.init();
+    } else {
+        setTimeout(() => {
+            if (typeof google !== 'undefined' &&
+                typeof google.script !== 'undefined') {
+
+                APP.init();
+            } else {
+
+                console.error('Google Apps Script no está disponible');
+
+            }
+        },1000);
+    }
+});
+</script>

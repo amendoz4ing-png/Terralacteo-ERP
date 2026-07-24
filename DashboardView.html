@@ -1,0 +1,540 @@
+<script>
+/**
+ * ============================================================
+ * TERRALÁCTEO - DASHBOARD EJECUTIVO
+ * ============================================================
+ */
+
+const DASHBOARD = {
+
+    /**
+     * Carga y renderiza el dashboard ejecutivo completo.
+     */
+    load: async function() {
+        try {
+            UI_HELPERS.showLoader();
+
+            const [kpis, alertas, comparativas] = await Promise.all([
+                this.loadKPIs(),
+                this.loadAlertas(),
+                this.loadComparativas()
+            ]);
+
+            const html = this.render(kpis, alertas, comparativas);
+            UI_HELPERS.loadContent(html);
+
+            if (typeof google !== 'undefined' && google.charts) {
+                google.charts.setOnLoadCallback(() => {
+                    this.loadCharts();
+                });
+            }
+        } catch (error) {
+            LOG.error('Error cargando dashboard ejecutivo', error);
+            UI_HELPERS.showError('Error al cargar el dashboard', error.message);
+        }
+    },
+
+    /**
+     * Carga los KPIs principales del tablero ejecutivo.
+     */
+    loadKPIs: async function() {
+        try {
+            const datos = await API.call("prueba");
+            console.log(datos);
+            const source = datos && typeof datos === 'object' ? datos : {};
+
+            return {
+                leche: {
+                    valor: Number(source.leche || source.lecheRecibidaHoy || 0),
+                    unidad: 'L',
+                    cambio: Number(source.lecheCambio || 0),
+                    positivo: Number(source.lecheCambio || 0) >= 0,
+                    icono: '🥛',
+                    meta: 'Recepción del día'
+                },
+                produccion: {
+                    valor: Number(source.produccion || source.produccionHoy || 0),
+                    unidad: 'kg',
+                    cambio: Number(source.produccionCambio || 0),
+                    positivo: Number(source.produccionCambio || 0) >= 0,
+                    icono: '🏭',
+                    meta: 'Kg producidos'
+                },
+                ventas: {
+                    valor: Number(source.ventas || source.ventasHoy || 0),
+                    unidad: '$',
+                    cambio: Number(source.ventasCambio || 0),
+                    positivo: Number(source.ventasCambio || 0) >= 0,
+                    icono: '💰',
+                    meta: 'Ventas del día'
+                },
+                caja: {
+                    valor: Number(source.caja || source.cajaHoy || 0),
+                    unidad: '$',
+                    cambio: Number(source.cajaCambio || 0),
+                    positivo: Number(source.cajaCambio || 0) >= 0,
+                    icono: '💵',
+                    meta: 'Saldo estimado'
+                },
+                inventario: {
+                    valor: Number(source.inventario || source.inventarioCritico || 0),
+                    unidad: 'kg',
+                    cambio: Number(source.inventarioCambio || 0),
+                    positivo: Number(source.inventarioCambio || 0) >= 0,
+                    icono: '📦',
+                    meta: 'Stock disponible'
+                },
+                cartera: {
+                    valor: Number(source.cartera || source.carteraPendiente || 0),
+                    unidad: '$',
+                    cambio: Number(source.carteraCambio || 0),
+                    positivo: Number(source.carteraCambio || 0) >= 0,
+                    icono: '📊',
+                    meta: 'Cobros pendientes'
+                },
+                despachos: {
+                    valor: Number(source.despachos || source.despachosPendientes || 0),
+                    unidad: 'u',
+                    cambio: Number(source.despachosCambio || 0),
+                    positivo: Number(source.despachosCambio || 0) <= 0,
+                    icono: '🚚',
+                    meta: 'Pendientes'
+                },
+                rendimiento: {
+                    valor: Number(source.rendimiento || 0),
+                    unidad: '%',
+                    cambio: Number(source.rendimientoCambio || 0),
+                    positivo: Number(source.rendimientoCambio || 0) >= 0,
+                    icono: '📈',
+                    meta: 'Rendimiento promedio'
+                }
+            };
+        } catch (error) {
+            console.error(error);
+            return {
+                leche: { valor: 0, unidad: 'L', cambio: 0, positivo: true, icono: '🥛', meta: 'Recepción del día' },
+                produccion: { valor: 0, unidad: 'kg', cambio: 0, positivo: true, icono: '🏭', meta: 'Kg producidos' },
+                ventas: { valor: 0, unidad: '$', cambio: 0, positivo: true, icono: '💰', meta: 'Ventas del día' },
+                caja: { valor: 0, unidad: '$', cambio: 0, positivo: true, icono: '💵', meta: 'Saldo estimado' },
+                inventario: { valor: 0, unidad: 'kg', cambio: 0, positivo: true, icono: '📦', meta: 'Stock disponible' },
+                cartera: { valor: 0, unidad: '$', cambio: 0, positivo: true, icono: '📊', meta: 'Cobros pendientes' },
+                despachos: { valor: 0, unidad: 'u', cambio: 0, positivo: true, icono: '🚚', meta: 'Pendientes' },
+                rendimiento: { valor: 0, unidad: '%', cambio: 0, positivo: true, icono: '📈', meta: 'Rendimiento promedio' }
+            };
+        }
+    },
+
+    /**
+     * Carga las alertas críticas para el panel ejecutivo.
+     */
+    loadAlertas: async function() {
+        try {
+            const alertasServer = await API.obtenerAlertas();
+            if (Array.isArray(alertasServer) && alertasServer.length) {
+                return alertasServer.slice(0, 5);
+            }
+        } catch (error) {
+            console.warn('No se pudieron cargar alertas desde el backend', error);
+        }
+
+        return [
+            { tipo: 'critical', icono: '🔴', titulo: 'Inventario crítico', descripcion: 'Queso fresco por debajo del mínimo', tiempo: 'hace 15 min' },
+            { tipo: 'warning', icono: '🟡', titulo: 'Pago pendiente', descripcion: 'Factura #001 vence en 2 días', tiempo: 'hace 1 hora' },
+            { tipo: 'critical', icono: '🔴', titulo: 'Leche insuficiente', descripcion: 'Stock de leche por debajo del punto de reposición', tiempo: 'hace 3 horas' },
+            { tipo: 'info', icono: '🔵', titulo: 'Producción abierta', descripcion: 'Hay lotes en proceso sin cerrar', tiempo: 'hace 4 horas' }
+        ].slice(0, 5);
+    },
+
+    /**
+     * Carga las comparativas de producción, ventas y caja.
+     */
+    loadComparativas: async function() {
+        try {
+            const datos = await API.obtenerDashboard();
+            const source = datos && typeof datos === 'object' ? datos : {};
+
+            return {
+                ventas: {
+                    actual: Number(source.ventasHoy || 0),
+                    anterior: Number(source.ventasAyer || 0),
+                    cambio: Number(source.ventasCambio || 0)
+                },
+                produccion: {
+                    actual: Number(source.produccionHoy || 0),
+                    anterior: Number(source.produccionAyer || 0),
+                    cambio: Number(source.produccionCambio || 0)
+                },
+                caja: {
+                    actual: Number(source.cajaHoy || 0),
+                    anterior: Number(source.cajaAyer || 0),
+                    cambio: Number(source.cajaCambio || 0)
+                }
+            };
+        } catch (error) {
+            console.error(error);
+            return {
+                ventas: { actual: 0, anterior: 0, cambio: 0 },
+                produccion: { actual: 0, anterior: 0, cambio: 0 },
+                caja: { actual: 0, anterior: 0, cambio: 0 }
+            };
+        }
+    },
+
+    /**
+     * Renderiza el HTML del dashboard ejecutivo.
+     */
+    render: function(kpis, alertas, comparativas) {
+        return `
+            <div class="dashboard-container">
+                <header class="dashboard-header">
+                    <div>
+                        <p class="dashboard-eyebrow">Panel ejecutivo</p>
+                        <h1 class="dashboard-title">Resumen operativo</h1>
+                    </div>
+                    <div class="dashboard-summary-pill">Actualizado hoy · ${new Date().toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' })}</div>
+                </header>
+
+                <div class="dashboard-grid">
+                    <section class="dashboard-panel panel-production">
+                        <div class="panel-head">
+                            <div>
+                                <p class="panel-kicker">Producción</p>
+                                <h2>Producción y rendimiento</h2>
+                            </div>
+                            <span class="panel-badge ${this.getTrendClass(comparativas.produccion?.cambio)}">${this.formatChange(comparativas.produccion?.cambio)}</span>
+                        </div>
+
+                        <div class="kpi-strip">
+                            ${this.renderKpiTile('Leche recibida', kpis.leche, 'info')}
+                            ${this.renderKpiTile('Producción', kpis.produccion, 'success')}
+                            ${this.renderKpiTile('Rendimiento', kpis.rendimiento, 'success')}
+                        </div>
+
+                        <div class="chart-card">
+                            <div class="chart-card-head">
+                                <span>Producción semanal</span>
+                                <span class="chart-caption">kg</span>
+                            </div>
+                            <div id="chart-produccion" class="chart-frame"></div>
+                        </div>
+
+                        <div class="comparison-card compact">
+                            <div class="comparison-title">Comparación producción</div>
+                            <div id="chart-comparacion-produccion" class="chart-frame-mini"></div>
+                        </div>
+                    </section>
+
+                    <section class="dashboard-panel panel-caja">
+                        <div class="panel-head">
+                            <div>
+                                <p class="panel-kicker">Caja</p>
+                                <h2>Flujo de efectivo</h2>
+                            </div>
+                            <span class="panel-badge ${this.getTrendClass(comparativas.caja?.cambio)}">${this.formatChange(comparativas.caja?.cambio)}</span>
+                        </div>
+
+                        <div class="kpi-strip vertical">
+                            ${this.renderKpiTile('Ingresos del día', kpis.ventas, 'success')}
+                            ${this.renderKpiTile('Saldo estimado', kpis.caja, 'info')}
+                        </div>
+
+                        <div class="chart-card">
+                            <div class="chart-card-head">
+                                <span>Caja últimos días</span>
+                                <span class="chart-caption">USD</span>
+                            </div>
+                            <div id="chart-caja" class="chart-frame"></div>
+                        </div>
+                    </section>
+
+                    <section class="dashboard-panel panel-inventario">
+                        <div class="panel-head">
+                            <div>
+                                <p class="panel-kicker">Inventario</p>
+                                <h2>Control de stock</h2>
+                            </div>
+                            <span class="panel-badge neutral">Semáforo</span>
+                        </div>
+
+                        <div class="status-grid">
+                            <div class="status-chip critical">
+                                <span class="status-dot"></span>
+                                <div>
+                                    <strong>Insumos críticos</strong>
+                                    <small>4 referencias por debajo del mínimo</small>
+                                </div>
+                            </div>
+                            <div class="status-chip warning">
+                                <span class="status-dot"></span>
+                                <div>
+                                    <strong>Leche en stock</strong>
+                                    <small>78% del nivel de reposición</small>
+                                </div>
+                            </div>
+                            <div class="status-chip success">
+                                <span class="status-dot"></span>
+                                <div>
+                                    <strong>Productos disponibles</strong>
+                                    <small>${kpis.inventario.valor} kg disponibles</small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="chart-card">
+                            <div class="chart-card-head">
+                                <span>Inventario</span>
+                                <span class="chart-caption">estado</span>
+                            </div>
+                            <div id="chart-inventario" class="chart-frame"></div>
+                        </div>
+                    </section>
+
+                    <section class="dashboard-panel panel-ventas">
+                        <div class="panel-head">
+                            <div>
+                                <p class="panel-kicker">Ventas</p>
+                                <h2>Momentum comercial</h2>
+                            </div>
+                            <span class="panel-badge ${this.getTrendClass(comparativas.ventas?.cambio)}">${this.formatChange(comparativas.ventas?.cambio)}</span>
+                        </div>
+
+                        <div class="kpi-strip">
+                            ${this.renderKpiTile('Ventas del día', kpis.ventas, 'info')}
+                            ${this.renderKpiTile('Cartera pendiente', kpis.cartera, 'warning')}
+                            ${this.renderKpiTile('Despachos', kpis.despachos, 'warning')}
+                        </div>
+
+                        <div class="chart-card">
+                            <div class="chart-card-head">
+                                <span>Ventas semanales</span>
+                                <span class="chart-caption">USD</span>
+                            </div>
+                            <div id="chart-ventas" class="chart-frame"></div>
+                        </div>
+
+                        <div class="comparison-card compact">
+                            <div class="comparison-title">Comparación ventas</div>
+                            <div id="chart-comparacion-ventas" class="chart-frame-mini"></div>
+                        </div>
+                    </section>
+
+                    <section class="dashboard-panel panel-alertas">
+                        <div class="panel-head">
+                            <div>
+                                <p class="panel-kicker">Alertas</p>
+                                <h2>Atención prioritaria</h2>
+                            </div>
+                            <span class="panel-badge critical">${alertas.length} / 5</span>
+                        </div>
+
+                        <div class="alerts-list">
+                            ${alertas.length ? alertas.slice(0, 5).map(alerta => this.renderAlert(alerta)).join('') : '<div class="empty-state">No hay alertas críticas en este momento.</div>'}
+                        </div>
+                    </section>
+                </div>
+            </div>
+        `;
+    },
+
+    /**
+     * Renderiza una tarjeta KPI compacta y ejecutiva.
+     */
+    renderKpiTile: function(label, data, tone) {
+        if (!data) return '';
+
+        return `
+            <div class="kpi-tile ${tone}">
+                <div class="kpi-icon">${data.icono}</div>
+                <div class="kpi-body">
+                    <div class="kpi-label">${label}</div>
+                    <div class="kpi-value">${this.formatValue(data.valor, data.unidad)}</div>
+                    <div class="kpi-meta">${data.meta || ''}</div>
+                </div>
+                <div class="kpi-badge ${data.positivo ? 'positive' : 'negative'}">${this.formatChange(data.cambio)}</div>
+            </div>
+        `;
+    },
+
+    /**
+     * Renderiza un elemento de alerta crítica.
+     */
+    renderAlert: function(alerta) {
+        return `
+            <div class="alert-item ${alerta.tipo || 'info'}">
+                <div class="alert-icon">${alerta.icono || '⚠️'}</div>
+                <div class="alert-content">
+                    <div class="alert-title">${alerta.titulo || 'Alerta'}</div>
+                    <div class="alert-description">${alerta.descripcion || ''}</div>
+                </div>
+                <div class="alert-time">${alerta.tiempo || ''}</div>
+            </div>
+        `;
+    },
+
+    /**
+     * Carga los gráficos con Google Charts.
+     */
+    loadCharts: function() {
+        if (typeof google === 'undefined' || !google.visualization) {
+            console.log('Google Charts aún no está listo.');
+            return;
+        }
+
+        const chartConfigs = [
+            {
+                id: 'chart-produccion',
+                type: 'LineChart',
+                data: [
+                    ['Día', 'Kg'],
+                    ['Lun', 420],
+                    ['Mar', 460],
+                    ['Mié', 438],
+                    ['Jue', 470],
+                    ['Vie', 495],
+                    ['Sáb', 510]
+                ],
+                options: {
+                    legend: 'none',
+                    backgroundColor: 'transparent',
+                    colors: ['#1B5E20'],
+                    pointSize: 4,
+                    lineWidth: 2,
+                    chartArea: { left: 10, right: 10, top: 10, bottom: 24, width: '100%', height: '78%' },
+                    hAxis: { textStyle: { color: '#6B7280' } },
+                    vAxis: { textStyle: { color: '#6B7280' } }
+                }
+            },
+            {
+                id: 'chart-comparacion-produccion',
+                type: 'ColumnChart',
+                data: [
+                    ['Periodo', 'Kg'],
+                    ['Hoy', 380],
+                    ['Ayer', 420]
+                ],
+                options: {
+                    legend: 'none',
+                    backgroundColor: 'transparent',
+                    colors: ['#2E7D32', '#D1D5DB'],
+                    chartArea: { left: 10, right: 10, top: 10, bottom: 24, width: '100%', height: '78%' },
+                    hAxis: { textStyle: { color: '#6B7280' } },
+                    vAxis: { textStyle: { color: '#6B7280' } }
+                }
+            },
+            {
+                id: 'chart-caja',
+                type: 'LineChart',
+                data: [
+                    ['Día', 'USD'],
+                    ['Lun', 1200],
+                    ['Mar', 1450],
+                    ['Mié', 1320],
+                    ['Jue', 1580],
+                    ['Vie', 1720]
+                ],
+                options: {
+                    legend: 'none',
+                    backgroundColor: 'transparent',
+                    colors: ['#0D3817'],
+                    pointSize: 4,
+                    lineWidth: 2,
+                    chartArea: { left: 10, right: 10, top: 10, bottom: 24, width: '100%', height: '78%' },
+                    hAxis: { textStyle: { color: '#6B7280' } },
+                    vAxis: { textStyle: { color: '#6B7280' } }
+                }
+            },
+            {
+                id: 'chart-inventario',
+                type: 'PieChart',
+                data: [
+                    ['Estado', 'Valor'],
+                    ['Disponible', 68],
+                    ['Crítico', 18],
+                    ['Pendiente', 14]
+                ],
+                options: {
+                    legend: 'bottom',
+                    pieSliceText: 'none',
+                    backgroundColor: 'transparent',
+                    colors: ['#1B5E20', '#F59E0B', '#EF4444'],
+                    chartArea: { left: 8, right: 8, top: 8, bottom: 36, width: '100%', height: '78%' }
+                }
+            },
+            {
+                id: 'chart-ventas',
+                type: 'ColumnChart',
+                data: [
+                    ['Día', 'Ventas'],
+                    ['Lun', 1100],
+                    ['Mar', 1350],
+                    ['Mié', 1420],
+                    ['Jue', 1580],
+                    ['Vie', 1820],
+                    ['Sáb', 1940]
+                ],
+                options: {
+                    legend: 'none',
+                    backgroundColor: 'transparent',
+                    colors: ['#2E7D32'],
+                    chartArea: { left: 10, right: 10, top: 10, bottom: 24, width: '100%', height: '78%' },
+                    hAxis: { textStyle: { color: '#6B7280' } },
+                    vAxis: { textStyle: { color: '#6B7280' } }
+                }
+            },
+            {
+                id: 'chart-comparacion-ventas',
+                type: 'ColumnChart',
+                data: [
+                    ['Periodo', 'USD'],
+                    ['Hoy', 2850],
+                    ['Ayer', 2150]
+                ],
+                options: {
+                    legend: 'none',
+                    backgroundColor: 'transparent',
+                    colors: ['#1B5E20'],
+                    chartArea: { left: 10, right: 10, top: 10, bottom: 24, width: '100%', height: '78%' },
+                    hAxis: { textStyle: { color: '#6B7280' } },
+                    vAxis: { textStyle: { color: '#6B7280' } }
+                }
+            }
+        ];
+
+        chartConfigs.forEach((config) => {
+            const container = document.getElementById(config.id);
+            if (!container) return;
+
+            const chart = new google.visualization[config.type](container);
+            chart.draw(google.visualization.arrayToDataTable(config.data), config.options);
+        });
+    },
+
+    /**
+     * Formatea valores para mostrar en los KPIs.
+     */
+    formatValue: function(value, unit) {
+        const numeric = Number(value || 0);
+        const formatted = numeric > 999 ? numeric.toLocaleString('es-ES') : numeric.toLocaleString('es-ES', { maximumFractionDigits: 0 });
+        return `${formatted}${unit ? ` <span class="kpi-unit">${unit}</span>` : ''}`;
+    },
+
+    /**
+     * Formatea los cambios para mostrar en badges.
+     */
+    formatChange: function(change) {
+        const numeric = Number(change || 0);
+        const sign = numeric > 0 ? '+' : '';
+        return `${sign}${numeric.toLocaleString('es-ES', { maximumFractionDigits: 1 })}%`;
+    },
+
+    /**
+     * Devuelve la clase visual del cambio.
+     */
+    getTrendClass: function(change) {
+        const numeric = Number(change || 0);
+        if (numeric > 0) return 'positive';
+        if (numeric < 0) return 'negative';
+        return 'neutral';
+    }
+};
+</script>

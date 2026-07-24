@@ -1,0 +1,409 @@
+<script>
+/**
+ * ============================================================
+ * TERRALÁCTEO - FUNCIONES DE UI
+ * ============================================================
+ */
+
+const UI_HELPERS = {
+    
+    /**
+     * Carga contenido HTML en el panel principal
+     */
+    loadContent: async function(html) {
+        const panel = document.getElementById('content-panel');
+        if (!panel) return;
+        
+        panel.innerHTML = '';
+        panel.classList.add('animate-fade-in');
+        
+        const div = document.createElement('div');
+        div.innerHTML = html;
+        panel.appendChild(div);
+    },
+    
+    /**
+     * Muestra un loader mientras se carga contenido
+     */
+    showLoader: function() {
+        const html = `
+            <div class="flex-center" style="min-height: 300px;">
+                <div style="text-align: center;">
+                    <div class="animate-spin" style="font-size: 48px; margin-bottom: 16px;">⏳</div>
+                    <p class="text-muted">Cargando...</p>
+                </div>
+            </div>
+        `;
+        this.loadContent(html);
+    },
+    
+    /**
+     * Muestra un estado vacío
+     */
+    showEmptyState: function(icon = '📭', title = 'Sin datos', message = 'No hay registros para mostrar') {
+        const html = `
+            <div class="empty-state">
+                <div class="empty-state-icon">${icon}</div>
+                <h3 class="empty-state-title">${title}</h3>
+                <p class="empty-state-message">${message}</p>
+            </div>
+        `;
+        this.loadContent(html);
+    },
+    
+    /**
+     * Muestra un error
+     */
+    showError: function(message = 'Ocurrió un error', details = '') {
+        const html = `
+            <div class="card" style="border-left: 4px solid var(--color-error);">
+                <div style="display: flex; gap: 16px; align-items: flex-start;">
+                    <div style="font-size: 32px; flex-shrink: 0;">❌</div>
+                    <div style="flex: 1;">
+                        <h3 style="margin-top: 0; color: var(--color-error);">${message}</h3>
+                        ${details ? `<p class="text-muted">${details}</p>` : ''}
+                        <button class="btn-primary mt-lg" onclick="location.reload();">
+                            Reintentar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+        this.loadContent(html);
+    },
+    
+    /**
+     * Muestra un toast (notificación)
+     */
+    toast: function(message, type = 'info', duration = 4000) {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+        
+        const toast = document.createElement('div');
+        toast.className = `toast toast-${type} animate-slide-in`;
+        
+        const icons = {
+            success: '✅',
+            error: '❌',
+            warning: '⚠️',
+            info: 'ℹ️'
+        };
+        
+        toast.innerHTML = `
+            <div style="display: flex; gap: 12px; align-items: center;">
+                <span>${icons[type] || icons.info}</span>
+                <span>${message}</span>
+            </div>
+        `;
+        
+        let backgroundColor = "#1976D2";
+
+        if(type === "success") backgroundColor = "#2E7D32";
+        if(type === "error") backgroundColor = "#D32F2F";
+        if(type === "warning") backgroundColor = "#F57C00";
+
+        toast.style.cssText = `
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: ${backgroundColor};
+            color: #FFFFFF;
+            font-weight:600;
+            padding:14px 18px;
+            border-radius:8px;
+            box-shadow:0 6px 20px rgba(0,0,0,.25);
+            z-index:10000;
+            max-width:350px;
+            animation:slideIn .25s ease-out;
+        `;
+        
+        container.appendChild(toast);
+        
+        setTimeout(() => {
+            toast.style.animation = 'fadeOut 0.25s ease-out';
+            setTimeout(() => toast.remove(), 250);
+        }, duration);
+    },
+    
+    /**
+     * Abre un modal
+     */
+    openModal: function(title, content, options = {}) {
+        const defaults = {
+            size: 'medium',
+            showCancel: true,
+            cancelText: 'Cancelar',
+            confirmText: 'Aceptar',
+            onConfirm: () => {},
+            onCancel: () => {}
+        };
+        
+        const settings = { ...defaults, ...options };
+        const container = document.getElementById('modal-container');
+        
+        if (!container) return;
+        
+        const modal = document.createElement('div');
+        modal.className = 'modal-overlay animate-fade-in';
+        
+        const sizeClass = {
+            small: '400px',
+            medium: '600px',
+            large: '800px'
+        }[settings.size] || '600px';
+        
+        modal.innerHTML = `
+            <div class="modal-backdrop"></div>
+            <div class="modal-dialog" style="max-width: ${sizeClass};">
+                <div class="modal-header">
+                    <h2 class="modal-title">${title}</h2>
+                    <button class="modal-close" onclick="this.closest('.modal-overlay').remove();">✕</button>
+                </div>
+                <div class="modal-body">
+                    ${typeof content === 'string' ? content : ''}
+                </div>
+                <div class="modal-footer">
+                    ${settings.showCancel ? `<button class="btn-secondary" onclick="this.closest('.modal-overlay').remove(); ${settings.onCancel}();">${settings.cancelText}</button>` : ''}
+                    <button class="btn-primary" onclick="this.closest('.modal-overlay').remove(); ${settings.onConfirm}();">${settings.confirmText}</button>
+                </div>
+            </div>
+        `;
+        
+        modal.style.cssText = `
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9000;
+        `;
+        
+        container.appendChild(modal);
+        
+        // Cerrar al hacer clic en el backdrop
+        modal.querySelector('.modal-backdrop').onclick = () => modal.remove();
+    },
+    
+    /**
+     * Cambia el título de la página
+     */
+    setPageTitle: function(title) {
+        const el = document.getElementById('page-title');
+        if (el) el.textContent = title;
+    },
+    
+    /**
+     * Muestra/oculta el botón "Nuevo"
+     */
+    setNewButtonVisible: function(visible, onclick = null) {
+        const btn = document.getElementById('btn-new');
+        if (!btn) return;
+        
+        if (!visible) {
+            btn.style.display = 'none';
+        } else {
+            btn.style.display = 'flex';
+            if (onclick) {
+                btn.onclick = onclick;
+            }
+        }
+    },
+    
+    /**
+     * Desactiva un elemento
+     */
+    disable: function(selector) {
+        const el = document.querySelector(selector);
+        if (el) {
+            el.classList.add('btn-disabled');
+            el.disabled = true;
+        }
+    },
+    
+    /**
+     * Activa un elemento
+     */
+    enable: function(selector) {
+        const el = document.querySelector(selector);
+        if (el) {
+            el.classList.remove('btn-disabled');
+            el.disabled = false;
+        }
+    }
+};
+
+/**
+ * Validación de formularios
+ */
+const FORM_VALIDATION = {
+    
+    /**
+     * Valida un campo
+     */
+    validateField: function(field, rules = {}) {
+        const value = field.value ? field.value.trim() : '';
+        const errors = [];
+        
+        if (rules.required && !value) {
+            errors.push('Este campo es obligatorio');
+        }
+        
+        if (rules.minLength && value && value.length < rules.minLength) {
+            errors.push(`Mínimo ${rules.minLength} caracteres`);
+        }
+        
+        if (rules.maxLength && value && value.length > rules.maxLength) {
+            errors.push(`Máximo ${rules.maxLength} caracteres`);
+        }
+        
+        if (rules.type === 'email' && value) {
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(value)) {
+                errors.push('Correo electrónico inválido');
+            }
+        }
+        
+        if (rules.type === 'number' && value) {
+            if (isNaN(value)) {
+                errors.push('Debe ser un número');
+            }
+            if (rules.min && Number(value) < rules.min) {
+                errors.push(`Mínimo ${rules.min}`);
+            }
+            if (rules.max && Number(value) > rules.max) {
+                errors.push(`Máximo ${rules.max}`);
+            }
+        }
+        
+        this.showFieldErrors(field, errors);
+        return errors.length === 0;
+    },
+    
+    /**
+     * Muestra errores en un campo
+     */
+    showFieldErrors: function(field, errors) {
+        // Limpiar errores previos
+        const parent = field.parentElement;
+        const prevError = parent.querySelector('.form-error-message');
+        if (prevError) prevError.remove();
+        
+        if (errors.length > 0) {
+            field.classList.add('form-error');
+            const errorEl = document.createElement('div');
+            errorEl.className = 'form-error-message';
+            errorEl.textContent = errors[0];
+            parent.appendChild(errorEl);
+        } else {
+            field.classList.remove('form-error');
+        }
+    },
+    
+    /**
+     * Valida todo un formulario
+     */
+    validateForm: function(formElement) {
+        const fields = formElement.querySelectorAll('[data-validate]');
+        let isValid = true;
+        
+        fields.forEach(field => {
+            const rules = JSON.parse(field.dataset.validate || '{}');
+            if (!this.validateField(field, rules)) {
+                isValid = false;
+            }
+        });
+        
+        return isValid;
+    }
+};
+
+/**
+ * Estilos dinámicos para modales
+ */
+const modalStyles = document.createElement('style');
+modalStyles.textContent = `
+    .modal-overlay {
+        animation: fadeIn 0.25s ease-out;
+    }
+    
+    .modal-backdrop {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0, 0, 0, 0.5);
+        z-index: -1;
+    }
+    
+    .modal-dialog {
+        background: white;
+        border-radius: 8px;
+        box-shadow: var(--shadow-xl);
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        max-height: 80vh;
+    }
+    
+    .modal-header {
+        padding: 20px;
+        border-bottom: 1px solid var(--color-gray-200);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    
+    .modal-title {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 600;
+        color: var(--color-gray-700);
+    }
+    
+    .modal-close {
+        background: none;
+        border: none;
+        font-size: 24px;
+        cursor: pointer;
+        color: var(--color-gray-400);
+        padding: 0;
+        width: 32px;
+        height: 32px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    .modal-close:hover {
+        color: var(--color-gray-600);
+    }
+    
+    .modal-body {
+        flex: 1;
+        padding: 20px;
+        overflow-y: auto;
+    }
+    
+    .modal-footer {
+        padding: 20px;
+        border-top: 1px solid var(--color-gray-200);
+        display: flex;
+        gap: 12px;
+        justify-content: flex-end;
+    }
+    
+    @keyframes fadeOut {
+        from {
+            opacity: 1;
+        }
+        to {
+            opacity: 0;
+        }
+    }
+`;
+document.head.appendChild(modalStyles);
+</script>

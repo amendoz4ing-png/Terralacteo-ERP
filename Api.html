@@ -1,0 +1,138 @@
+<script>
+/**
+ * ============================================================
+ * TERRALÁCTEO - API WRAPPER
+ * ============================================================
+ */
+
+const API = {
+
+    call: function(functionName, ...args) {
+
+        console.log("======================================");
+        console.log("LLAMANDO:", functionName);
+        console.log("ARGUMENTOS:", args);
+
+        return new Promise((resolve, reject) => {
+
+            try {
+
+                const runner = google.script.run
+                    .withSuccessHandler(function(resultado){
+
+                        console.log("======================================");
+                        console.log("SUCCESS:", functionName);
+                        console.log(resultado);
+
+                        resolve(resultado);
+
+                    })
+                    .withFailureHandler(function(error){
+
+                        console.error("======================================");
+                        console.error("ERROR:", functionName);
+                        console.error(error);
+
+                        reject(error);
+
+                    });
+
+                runner[functionName](...args);
+
+            } catch(error){
+
+                console.error(error);
+                reject(error);
+
+            }
+
+        });
+
+    },
+
+    obtenerFormulario(modulo){
+        return this.call("obtenerFormulario", modulo);
+    },
+
+    obtenerOpciones(origen, tipoProveedor = null){
+        return this.call("obtenerOpciones", origen, tipoProveedor);
+    },
+
+    obtenerRecetasPorProducto(idProducto){
+    return this.call("obtenerRecetasPorProducto", idProducto);
+},
+
+    guardarFormulario(datos){
+        return this.call("guardarFormulario", datos);
+    },
+
+    eliminarFormulario(modulo, id){
+    return this.call("eliminarFormulario", modulo, id);
+},
+
+    obtenerDashboard(){
+        return this.call("obtenerDashboard");
+    },
+
+    obtenerKPIs(tipo){
+        return this.call("obtenerKPIs", tipo);
+    },
+
+    obtenerLista(nombreHoja){
+    return this.call("leerTabla", nombreHoja);
+    },
+
+    obtenerCatalogos(){
+        return this.call("obtenerCatalogos");
+    },
+
+
+    registrarRecepcion(datos){
+        return this.call("registrarRecepcion", datos);
+    },
+
+    obtenerDespachosPendientes(){
+        return this.call("leerTabla", "09_Despachos");
+    },
+
+    obtenerCarteraPendiente(){
+        return this.call("leerTabla", "24_Cuentas_Cobrar");
+    },
+
+    obtenerSaldoCaja(){
+        return this.call("leerTabla", "32_Caja");
+    },
+
+    obtenerAlertas(){
+        return this.call("obtenerAlertas");
+    },
+
+    obtenerInventarioCritico(){
+        return this.call("obtenerInventarioCritico");
+    }
+
+};
+
+/**
+ * ============================================================
+ * LOG
+ * ============================================================
+ */
+
+const LOG = {
+
+    info(msg,data){
+        console.log("[INFO]",msg,data||"");
+    },
+
+    warn(msg,data){
+        console.warn("[WARN]",msg,data||"");
+    },
+
+    error(msg,data){
+        console.error("[ERROR]",msg,data||"");
+    }
+
+};
+
+</script>

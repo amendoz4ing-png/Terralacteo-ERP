@@ -1,0 +1,57 @@
+<script>
+/**
+ * ============================================================
+ * TERRALÁCTEO - UTILITIES
+ * Funciones auxiliares para HtmlService
+ * ============================================================
+ */
+
+/**
+ * Incluye un archivo HTML dentro de otro
+ * Usada para incluir CSS y JavaScript en la plantilla principal
+ * @param {string} nombreArchivo - Nombre del archivo sin extensión
+ * @returns {string} HTML del archivo
+ */
+function include(nombreArchivo) {
+    return HtmlService.createHtmlOutputFromFile(nombreArchivo).getContent();
+}
+
+/**
+ * Función helper para formatear números
+ */
+function formatNumber(num, decimals = 0) {
+    if (isNaN(num)) return '0';
+    return Number(num).toLocaleString('es-VE', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+    });
+}
+
+/**
+ * Función helper para formatear moneda
+ */
+function formatCurrency(num) {
+    if (isNaN(num)) return '$0.00';
+    return '$' + Number(num).toLocaleString('es-VE', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    });
+}
+
+/**
+ * Función helper para formatear fecha
+ */
+function formatDate(date) {
+    if (!date) return '';
+    if (typeof date === 'string') return date;
+    return new Date(date).toLocaleDateString('es-VE');
+}
+
+function doGet() {
+  return HtmlService
+    .createTemplateFromFile("index")
+    .evaluate()
+    .setTitle("ERP Terralácteo");
+}
+
+</script>
